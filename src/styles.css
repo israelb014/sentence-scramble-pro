@@ -275,7 +275,7 @@ body.in-room .screen { padding-bottom: calc(18px + env(safe-area-inset-bottom));
 .ring .label small { display: block; font-size: .62rem; color: var(--muted); font-weight: 700; margin-top: 2px; }
 
 /* ---------- home ---------- */
-.brand { display: flex; flex-wrap: nowrap; gap: 7px; align-items: center; margin: 6px 0 4px; direction: ltr; justify-content: flex-start; }
+.brand { display: flex; flex-wrap: nowrap; gap: 7px; align-items: center; margin: 6px 0 12px; direction: ltr; justify-content: flex-start; }
 :root[dir='rtl'] .brand { justify-content: flex-end; }
 .brand .tile { font-size: clamp(1.1rem, 5.6vw, 1.7rem); min-height: 52px; padding: 0 clamp(9px, 2.6vw, 16px); font-weight: 800; animation: brand-in .6s var(--ease-out) both; animation-delay: calc(var(--i) * 70ms); }
 .brand .tile.pro { --tile-bg: var(--accent); --tile-hi: var(--accent-2); --edge: var(--accent-edge); color: var(--accent-ink); font-size: clamp(.9rem, 4vw, 1.15rem); min-height: 40px; align-self: flex-end; margin-bottom: 4px; }
