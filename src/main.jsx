@@ -59,8 +59,10 @@ function UpdateBanner() {
     <div class="banner" role="status" data-testid="update-banner">
       <Icon name="sparkle" style={{ color: 'var(--accent)', flex: 'none' }} />
       <div class="grow" style={{ fontWeight: 700 }}>{msg}</div>
-      <button class="btn sm ghost" onClick={dismissUpdate}>{t('later')}</button>
-      <button class="btn sm primary" onClick={applyUpdate} data-testid="update-now">{u.kind === 'download' ? t('download') : t('updateNow')}</button>
+      <div class="banner-actions">
+        <button class="btn sm ghost" onClick={dismissUpdate}>{t('later')}</button>
+        <button class="btn sm primary" onClick={applyUpdate} data-testid="update-now">{u.kind === 'download' ? t('download') : t('updateNow')}</button>
+      </div>
     </div>
   );
 }

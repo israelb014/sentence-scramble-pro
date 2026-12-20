@@ -1,7 +1,7 @@
 {
   "name": "sentence-scramble-pro",
   "productName": "Sentence Scramble Pro",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Sentence Scramble Pro – put the words in order",
   "main": "main.cjs",
   "author": {
