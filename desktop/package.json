@@ -1,0 +1,110 @@
+{
+  "name": "sentence-scramble-pro",
+  "productName": "Sentence Scramble Pro",
+  "version": "1.0.0",
+  "description": "Sentence Scramble Pro – put the words in order",
+  "main": "main.cjs",
+  "author": {
+    "name": "ib-fix",
+    "email": "israelb014@users.noreply.github.com"
+  },
+  "homepage": "https://israelb014.github.io/sentence-scramble-pro/",
+  "license": "MIT",
+  "scripts": {
+    "sync": "node scripts/sync.cjs",
+    "prestart": "node scripts/sync.cjs",
+    "start": "electron .",
+    "smoke": "node scripts/sync.cjs && electron . --smoke",
+    "predist:linux": "node scripts/sync.cjs",
+    "dist:linux": "electron-builder --linux deb --publish never",
+    "predist:win": "node scripts/sync.cjs",
+    "dist:win": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.ibfix.sentencescramblepro",
+    "productName": "Sentence Scramble Pro",
+    "executableName": "sentence-scramble-pro",
+    "copyright": "© ib-fix",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "lib.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist",
+        "to": "web",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "israelb014",
+        "repo": "sentence-scramble-pro",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "SentenceScramblePro-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "Sentence Scramble Pro",
+      "uninstallDisplayName": "Sentence Scramble Pro",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        "deb"
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "synopsis": "Put the words in order",
+      "desktop": {
+        "entry": {
+          "Name": "Sentence Scramble Pro",
+          "Comment": "Put the words in order",
+          "StartupWMClass": "sentence-scramble-pro"
+        }
+      },
+      "syncDesktopName": true
+    },
+    "deb": {
+      "artifactName": "SentenceScramblePro.${ext}",
+      "packageName": "sentence-scramble-pro",
+      "maintainer": "ib-fix <israelb014@users.noreply.github.com>"
+    }
+  },
+  "desktopName": "sentence-scramble-pro.desktop"
+}

@@ -12,3 +12,4 @@ android/local.properties
 .env*
 test-results/
 qa-shots/
+desktop/build/

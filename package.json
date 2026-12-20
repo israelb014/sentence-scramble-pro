@@ -10,7 +10,14 @@
     "preview": "vite preview --port 4393 --strictPort",
     "test": "node --test tests/unit/",
     "validate": "node scripts/validate-bank.mjs",
-    "e2e": "node tests/e2e.mjs"
+    "e2e": "node tests/e2e.mjs",
+    "cap:sync": "npm run build && cap sync android",
+    "android:icons": "python3 scripts/android-icons.py",
+    "android:build": "npm run cap:sync && cd android && ./gradlew assembleRelease",
+    "desktop:install": "cd desktop && npm ci",
+    "desktop:smoke": "npm run build && cd desktop && npm run smoke",
+    "desktop:build": "npm run build && cd desktop && npm run dist:linux",
+    "desktop:build:win": "npm run build && cd desktop && npm run dist:win"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",
@@ -26,7 +33,7 @@
   },
   "devDependencies": {
     "@capacitor/android": "^9.2.0",
-    "@capacitor/cli": "^8.7.1",
+    "@capacitor/cli": "^9.2.0",
     "@preact/preset-vite": "^2.10.6",
     "playwright": "^1.66.1",
     "vite": "^8.4.4"

@@ -1,0 +1,199 @@
+name: Release apps (Android, Windows, Linux)
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.ref_name }}
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version matches the tag
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if [ "v$V" != "$TAG" ]; then echo "::error::package.json is $V but the tag is $TAG"; exit 1; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)" && [ -d tests/unit ]; then npm test; else echo "no test script / tests – skipped"; fi
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: dist
+          retention-days: 1
+
+  android:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: dist
+      - run: npx cap sync android
+      - name: Decode signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+      - name: Build signed APK (versionName/versionCode come from package.json)
+        working-directory: android
+        env:
+          SSP_KEYSTORE: ${{ runner.temp }}/release.jks
+          SSP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SSP_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SSP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace
+          mkdir -p ../out
+          cp app/build/outputs/apk/release/app-release.apk ../out/SentenceScramblePro.apk
+      - name: APK sanity (signature, package, version)
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs out/SentenceScramblePro.apk | head -3
+          "$BT/aapt" dump badging out/SentenceScramblePro.apk > badging.txt
+          head -1 badging.txt
+          V="${TAG#v}"
+          IFS=. read -r MA MI PA <<< "$V"
+          CODE=$((MA * 10000 + MI * 100 + PA))
+          grep -q "package: name='com.ibfix.sentencescramblepro' versionCode='$CODE' versionName='$V'" badging.txt \
+            || { echo "::error::APK package/version mismatch (want $V / $CODE)"; exit 1; }
+          unzip -l out/SentenceScramblePro.apk | grep -q "assets/public/index.html" || { echo "::error::web assets missing from APK"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: out/SentenceScramblePro.apk
+          retention-days: 1
+
+  linux:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: dist
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run dist:linux
+        working-directory: desktop
+      - name: Smoke test packaged app
+        working-directory: desktop
+        run: |
+          sudo apt-get update -q > /dev/null && sudo apt-get install -y -q xvfb > /dev/null
+          xvfb-run -a dist/linux-unpacked/sentence-scramble-pro --smoke --no-sandbox | tee smoke.txt
+          grep -q '^SMOKE OK' smoke.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: desktop/dist/SentenceScramblePro.deb
+          retention-days: 1
+
+  windows:
+    needs: web
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: web
+          path: dist
+      - run: npm ci
+        working-directory: desktop
+      # --publish never: electron-builder still writes latest.yml (from the github publish config);
+      # the release job uploads exe + blockmap + latest.yml together, so nothing fights over the release.
+      - run: npm run dist:win
+        working-directory: desktop
+      - name: latest.yml points at the uploaded exe
+        shell: bash
+        working-directory: desktop/dist
+        run: |
+          cat latest.yml
+          grep -q "SentenceScramblePro-Setup.exe" latest.yml
+          grep -q "version: ${TAG#v}" latest.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            desktop/dist/SentenceScramblePro-Setup.exe
+            desktop/dist/SentenceScramblePro-Setup.exe.blockmap
+            desktop/dist/latest.yml
+          retention-days: 1
+
+  release:
+    needs: [android, linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+          path: artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: artifacts
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: artifacts
+      - name: Check asset names
+        run: |
+          ls -la artifacts
+          for f in SentenceScramblePro.apk SentenceScramblePro-Setup.exe SentenceScramblePro-Setup.exe.blockmap latest.yml SentenceScramblePro.deb; do
+            [ -f "artifacts/$f" ] || { echo "::error::missing $f"; exit 1; }
+          done
+      - name: Create or update the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<NOTES
+          Sentence Scramble Pro $TAG
+
+          **Download:** https://israelb014.github.io/sentence-scramble-pro/download/
+
+          | Platform | File |
+          |---|---|
+          | Android | SentenceScramblePro.apk |
+          | Windows | SentenceScramblePro-Setup.exe |
+          | Linux (Debian/Ubuntu) | SentenceScramblePro.deb |
+          | Web | https://israelb014.github.io/sentence-scramble-pro/ |
+          NOTES
+          cd artifacts
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber *
+          else
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Sentence Scramble Pro $TAG" --notes-file ../notes.md --latest *
+          fi
