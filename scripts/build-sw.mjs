@@ -17,8 +17,9 @@ const files = [];
 const precache = files.filter((f) => !/^(sw\.js|version\.json)$/.test(f) && !f.endsWith('.map') && !f.startsWith('icons/og'));
 const hash = createHash('sha256');
 for (const f of precache) hash.update(f).update(readFileSync(join(dist, f)));
-const build = hash.digest('hex').slice(0, 10);
 const tpl = readFileSync('scripts/sw-template.js', 'utf8');
+hash.update(tpl);
+const build = hash.digest('hex').slice(0, 10);
 writeFileSync(join(dist, 'sw.js'), tpl
   .replace('__CACHE__', JSON.stringify(`ssp-${pkg.version}-${build}`))
   .replace('__FILES__', JSON.stringify(['./', ...precache])));

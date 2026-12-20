@@ -2,7 +2,9 @@
 // Small observable store; components subscribe through useStore().
 import { useEffect, useState } from 'preact/hooks';
 
-const KEY = 'ssp:v1';
+// ?profile=<name> keeps a separate local profile (used by automated multi-player tests in one browser)
+const NS = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('profile') : null;
+const KEY = NS ? `ssp:v1:${NS.replace(/[^a-z0-9]/gi, '').slice(0, 12)}` : 'ssp:v1';
 
 const uuid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {

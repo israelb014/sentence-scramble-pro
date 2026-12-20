@@ -54,7 +54,6 @@ export function Friends({ params }) {
   const leave = async () => {
     const r = active; active = null; setRoom(null);
     await r?.leave();
-    back();
   };
   useEffect(() => setBackGuard(() => {
     if (!active) return true;
@@ -140,6 +139,8 @@ function InviteBox({ code }) {
 
 function RoomView({ room, onLeave }) {
   const s = useRoomState(room);
+  // inside a room the bottom navigation is hidden (leaving goes through the leave button)
+  useEffect(() => { document.body.classList.add('in-room'); return () => document.body.classList.remove('in-room'); }, []);
   const st = useStore();
   const isHost = s.hostId === room.me.id;
   const players = useMemo(() => room.sortedPeers().slice(0, MAX_PLAYERS), [s.rev]);
@@ -338,8 +339,9 @@ function MpRound({ room, s, item, strip, reactions, header, st, onSolve }) {
           onSolve({ level: item.level, ms, wrong: wrongChecks, hints, points: sc.points });
           room.reportProgress(1, true, sc.points, Math.round(ms), wrongChecks);
         }}
-        solvedExtra={<div style={{ marginTop: 'auto', paddingTop: 16 }}><div class="empty" style={{ padding: 8 }}>{t('waitingOthers')}</div>{reactions}</div>}
+        solvedExtra={<div style={{ marginTop: 'auto', paddingTop: 16 }}><div class="empty" style={{ padding: 8 }}>{t('waitingOthers')}</div></div>}
       />
+      <div style={{ marginTop: 12 }}>{reactions}</div>
     </div>
   );
 }

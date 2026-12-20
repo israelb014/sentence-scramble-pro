@@ -129,7 +129,8 @@ const q = new URLSearchParams(location.search);
 const code = (q.get('room') || '').toUpperCase();
 if (isRoomCode(code)) {
   initRoute('friends', { code });
-  history.replaceState(history.state, '', location.pathname + (q.get('mp') ? `?mp=${q.get('mp')}` : ''));
+  const keep = new URLSearchParams(); ['mp', 'profile', 'nocrash'].forEach((k) => q.has(k) && keep.set(k, q.get(k)));
+  history.replaceState(history.state, '', location.pathname + (keep.toString() ? `?${keep}` : ''));
 } else initRoute('home', {});
 
 // Android hardware back button: go back in history, exit from home.

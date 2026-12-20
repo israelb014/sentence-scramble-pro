@@ -8,7 +8,7 @@
     "dev": "vite --port 4393",
     "build": "vite build && node scripts/build-sw.mjs",
     "preview": "vite preview --port 4393 --strictPort",
-    "test": "node --test tests/unit/",
+    "test": "node --test tests/unit/*.test.js",
     "validate": "node scripts/validate-bank.mjs",
     "e2e": "node tests/e2e.mjs",
     "cap:sync": "npm run build && cap sync android",

@@ -15,8 +15,8 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.endsWith('/version.json')) return; // always network
   if (e.request.mode === 'navigate') {
     // app shell: network first (fresh index), cache fallback offline
-    e.respondWith(fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('./'))));
+    e.respondWith(fetch(e.request).catch(() => caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((r) => r || caches.match('./'))));
     return;
   }
-  e.respondWith(caches.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request)));
+  e.respondWith(caches.match(e.request, { ignoreSearch: true, ignoreVary: true }).then((r) => r || fetch(e.request)));
 });

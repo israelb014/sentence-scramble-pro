@@ -48,10 +48,11 @@ function joinLocal(code, meta, h) {
   const beat = () => { seen.set(current.id, { meta: current, at: Date.now() }); bc.postMessage({ k: 'presence', meta: current }); };
   bc.onmessage = ({ data }) => {
     if (data.k === 'presence') {
-      const isNew = !seen.has(data.meta.id);
+      const prev = seen.get(data.meta.id);
       seen.set(data.meta.id, { meta: data.meta, at: Date.now() });
-      if (isNew) { beat(); }
-      emitPeers();
+      if (!prev) beat();
+      // like Supabase presence: only report real changes, not every heartbeat
+      if (!prev || JSON.stringify(prev.meta) !== JSON.stringify(data.meta)) emitPeers();
     } else if (data.k === 'gone') { seen.delete(data.id); emitPeers(); }
     else if (data.k === 'msg') h.onMsg(data.event, data.payload);
   };

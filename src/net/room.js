@@ -122,12 +122,14 @@ export class Room {
     if (!this.isHost || this.s.phase !== 'round') return;
     const active = this.sortedPeers().slice(0, MAX_PLAYERS);
     if (active.length && active.every((p) => this.s.progress[p.id]?.done && this.s.progress[p.id]?.round === this.s.round)) {
-      clearTimeout(this.roundTimer);
-      this.roundTimer = setTimeout(() => this.endRound(), 700);
+      // schedule once; later calls (presence heartbeats, repeated messages) must not push it back
+      if (!this.endTimer) this.endTimer = setTimeout(() => this.endRound(), 700);
     }
   }
   endRound() {
+    clearTimeout(this.endTimer); this.endTimer = null;
     if (!this.isHost || this.s.phase !== 'round') return;
+    clearTimeout(this.roundTimer);
     const active = this.sortedPeers().slice(0, MAX_PLAYERS);
     const totals = { ...this.s.totals };
     const roundRes = active.map((p) => {
@@ -196,7 +198,7 @@ export class Room {
     this.t?.send('react', { id: this.me.id, icon });
   }
   async leave() {
-    this.timers.forEach(clearInterval); clearTimeout(this.roundTimer); clearTimeout(this.phaseTimer);
+    this.timers.forEach(clearInterval); clearTimeout(this.roundTimer); clearTimeout(this.phaseTimer); clearTimeout(this.endTimer);
     const t = this.t; this.t = null;
     await t?.leave();
     this.set({ phase: 'closed' });

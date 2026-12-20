@@ -11,19 +11,24 @@ const normWord = (w) => w.toLocaleLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
 
 export function Board({
   item, onSolved, onWrong, onProgress, onHint, hints = Infinity, hintsUsed = 0,
-  locked = false, showTranslation = true, solvedExtra, points, revealed,
+  locked = false, showTranslation = true, solvedExtra, points, revealed, onSolvedEnter,
 }) {
   const rtl = item.lang === 'he';
   const [tiles, setTiles] = useState(() => makeTiles(item));
-  const [placed, setPlaced] = useState([]); // tile ids
-  const [hist, setHist] = useState([]);
+  const [placed, setPlacedState] = useState([]); // tile ids
+  const [hist, setHistState] = useState([]);
+  // refs mirror the latest state so fast input (keyboard, quick taps) never acts on a stale render
+  const R = useRef({ placed: [], hist: [], typed: '' });
+  const setPlaced = (v) => { R.current.placed = v; setPlacedState(v); };
+  const setHist = (v) => { R.current.hist = v; setHistState(v); };
   const [wrong, setWrong] = useState(null); // indexes
   const [shake, setShake] = useState(0);
   const [solved, setSolved] = useState(false);
   const [dropId, setDropId] = useState(null);
   const [hinted, setHinted] = useState(null);
   const [drag, setDrag] = useState(null); // {id, x, y, from:'pool'|'answer', insert}
-  const [typed, setTyped] = useState('');
+  const [typed, setTypedState] = useState('');
+  const setTyped = (v) => { R.current.typed = v; setTypedState(v); };
   const stats = useRef({ wrong: 0, hints: 0, t0: performance.now() });
   const answerRef = useRef();
   const typedTimer = useRef();
@@ -31,11 +36,7 @@ export function Board({
   // automated tests read the current sentence (only when the browser is driven by WebDriver/Playwright)
   if (navigator.webdriver) window.__sspItem = item;
 
-  // new sentence -> reset
-  useEffect(() => {
-    setTiles(makeTiles(item)); setPlaced([]); setHist([]); setWrong(null); setSolved(false); setTyped('');
-    stats.current = { wrong: 0, hints: 0, t0: performance.now() };
-  }, [item]);
+  // Parents key <Board> by sentence, so a new sentence is a fresh mount (no reset effect: it would race with the first keystroke).
 
   const byId = useMemo(() => Object.fromEntries(tiles.map((x) => [x.id, x])), [tiles]);
   const placedWords = placed.map((id) => byId[id]?.w);
@@ -45,35 +46,38 @@ export function Board({
   useEffect(() => { onProgress?.(progressOf(item, placedWords)); }, [placed]);
 
   const commit = (next, sound = 'place') => {
-    setHist((h) => [...h.slice(-60), placed]);
+    setHist([...R.current.hist.slice(-60), R.current.placed]);
     setPlaced(next); setWrong(null);
     if (sound) sfx(sound);
   };
   const place = (id, at) => {
-    if (locked || solved) return;
-    const next = placed.filter((x) => x !== id);
+    if (locked || solved || R.current.solved) return;
+    const next = R.current.placed.filter((x) => x !== id);
     next.splice(at ?? next.length, 0, id);
     setDropId(id); buzz('light');
     commit(next);
   };
   const unplace = (id) => {
-    if (locked || solved) return;
-    commit(placed.filter((x) => x !== id), 'back');
+    if (locked || solved || R.current.solved) return;
+    commit(R.current.placed.filter((x) => x !== id), 'back');
   };
   const undo = () => {
-    if (locked || solved || !hist.length) return;
-    setPlaced(hist[hist.length - 1]); setHist((h) => h.slice(0, -1)); setWrong(null); sfx('back');
+    const h = R.current.hist;
+    if (locked || solved || R.current.solved || !h.length) return;
+    setPlaced(h[h.length - 1]); setHist(h.slice(0, -1)); setWrong(null); sfx('back');
   };
   const shuffle = () => {
-    if (locked || solved) return;
-    setTiles((ts) => { const p = ts.filter((x) => !placed.includes(x.id)); const pl = ts.filter((x) => placed.includes(x.id)); return [...pl, ...shuffleInPlace(p)]; });
+    if (locked || solved || R.current.solved) return;
+    const pl = R.current.placed;
+    setTiles((ts) => [...ts.filter((x) => pl.includes(x.id)), ...shuffleInPlace(ts.filter((x) => !pl.includes(x.id)))]);
     sfx('shuffle'); buzz('light');
   };
   const hint = () => {
-    if (locked || solved || hintsUsed >= hints) return;
-    const step = hintStep(item, placedWords);
+    if (locked || solved || R.current.solved || hintsUsed >= hints) return;
+    const cur = R.current.placed;
+    const step = hintStep(item, cur.map((id) => byId[id]?.w));
     if (!step) return;
-    const keep = placed.slice(0, step.keep);
+    const keep = cur.slice(0, step.keep);
     const cand = tiles.find((x) => !keep.includes(x.id) && x.w === step.word);
     if (!cand) return;
     stats.current.hints++;
@@ -83,14 +87,16 @@ export function Board({
     onHint?.();
   };
   const check = () => {
-    if (locked || solved || !full) return;
-    if (isCorrect(item, placedWords)) {
+    const words = R.current.placed.map((id) => byId[id]?.w);
+    if (locked || solved || R.current.solved || words.length !== tiles.length) return;
+    if (isCorrect(item, words)) {
+      R.current.solved = true;
       setSolved(true); sfx('correct'); buzz('success');
       const ms = performance.now() - stats.current.t0;
       onSolved?.({ ms, seconds: ms / 1000, wrongChecks: stats.current.wrong, hints: stats.current.hints });
     } else {
       stats.current.wrong++;
-      setWrong(wrongPositions(item, placedWords)); setShake((k) => k + 1);
+      setWrong(wrongPositions(item, words)); setShake((k) => k + 1);
       sfx('wrong'); buzz('wrong');
       onWrong?.();
     }
@@ -108,7 +114,11 @@ export function Board({
   // ---------- keyboard ----------
   useEffect(() => {
     const onKey = (e) => {
-      if (solved || e.target.closest?.('input, textarea, [role=dialog]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      const typed = R.current.typed;
+      const pool = tiles.filter((x) => !R.current.placed.includes(x.id));
+      const full = R.current.placed.length === tiles.length;
+      if (document.querySelector('[role=dialog]') || e.target.closest?.('input, textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (solved || R.current.solved) { if (e.key === 'Enter' && onSolvedEnter) { e.preventDefault(); onSolvedEnter(); } return; }
       if (document.querySelector('[role=dialog]')) return;
       if (e.key === 'Enter') { e.preventDefault(); if (full) check(); return; }
       if (e.key === 'Backspace') { e.preventDefault(); if (typed) setTyped(''); else undo(); return; }
@@ -157,7 +167,7 @@ export function Board({
     return x >= r.left - 10 && x <= r.right + 10 && y >= r.top - 20 && y <= r.bottom + 20;
   };
   const onPointerDown = (e, id, from) => {
-    if (locked || solved || (e.button !== undefined && e.button !== 0)) return;
+    if (locked || solved || R.current.solved || (e.button !== undefined && e.button !== 0)) return;
     const sx = e.clientX, sy = e.clientY;
     let dragging = false;
     const el = e.currentTarget;

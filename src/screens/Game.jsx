@@ -240,6 +240,7 @@ export function Game({ params }) {
         onSolved={onSolved}
         onWrong={onWrong}
         onProgress={setProgress}
+        onSolvedEnter={mode === 'timeattack' || mode === 'survival' ? null : advance}
         onHint={() => setHintsUsed((h) => h + 1)}
         hints={HINTS[mode]}
         hintsUsed={mode === 'practice' ? 0 : hintsUsed}
