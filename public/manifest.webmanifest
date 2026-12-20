@@ -1,0 +1,19 @@
+{
+  "name": "Sentence Scramble Pro",
+  "short_name": "Scramble Pro",
+  "description": "Put the words back in order – English and Hebrew sentences, solo or with friends.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a1230",
+  "theme_color": "#0a1230",
+  "categories": ["games", "education", "word"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

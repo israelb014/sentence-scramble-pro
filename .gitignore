@@ -1,0 +1,14 @@
+node_modules/
+dist/
+desktop/dist/
+desktop/node_modules/
+android/app/build/
+android/build/
+android/.gradle/
+android/app/src/main/assets/public/
+android/local.properties
+*.jks
+*.keystore
+.env*
+test-results/
+qa-shots/
